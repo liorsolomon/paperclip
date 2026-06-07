@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import type { IncomingHttpHeaders } from "node:http";
 import { betterAuth } from "better-auth";
+import type { User } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { toNodeHandler } from "better-auth/node";
 import type { Db } from "@paperclipai/db";
@@ -98,6 +99,11 @@ export function createBetterAuthInstance(db: Db, config: Config, trustedOrigins?
   const publicUrl = process.env.PAPERCLIP_PUBLIC_URL ?? baseUrl;
   const isHttpOnly = publicUrl ? publicUrl.startsWith("http://") : false;
 
+  function sanitizeName(name: unknown): string | undefined {
+    if (typeof name !== "string") return undefined;
+    return name.replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim() || undefined;
+  }
+
   const authConfig = {
     baseURL: baseUrl,
     secret,
@@ -117,6 +123,26 @@ export function createBetterAuthInstance(db: Db, config: Config, trustedOrigins?
       disableSignUp: config.authDisableSignUp,
     },
     advanced: buildBetterAuthAdvancedOptions({ disableSecureCookies: isHttpOnly }),
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user: User & Record<string, unknown>) => {
+            const clean = sanitizeName(user.name);
+            if (clean !== undefined && clean !== user.name) {
+              return { data: { ...user, name: clean } };
+            }
+          },
+        },
+        update: {
+          before: async (user: Partial<User> & Record<string, unknown>) => {
+            const clean = sanitizeName(user.name);
+            if (clean !== undefined && clean !== user.name) {
+              return { data: { ...user, name: clean } };
+            }
+          },
+        },
+      },
+    },
   };
 
   if (!baseUrl) {

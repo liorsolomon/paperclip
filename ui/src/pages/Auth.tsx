@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "@/lib/router";
+import { Navigate, useNavigate, useSearchParams } from "@/lib/router";
 import { authApi } from "../api/auth";
 import { queryKeys } from "../lib/queryKeys";
 import { getRememberedInvitePath } from "../lib/invite-memory";
@@ -30,12 +30,6 @@ export function AuthPage() {
     retry: false,
   });
 
-  useEffect(() => {
-    if (session) {
-      navigate(nextPath, { replace: true });
-    }
-  }, [session, navigate, nextPath]);
-
   const mutation = useMutation({
     mutationFn: async () => {
       if (mode === "sign_in") {
@@ -59,10 +53,11 @@ export function AuthPage() {
     },
   });
 
+  const nameHasHtml = /[<>]/.test(name);
   const canSubmit =
     email.trim().length > 0 &&
     password.trim().length > 0 &&
-    (mode === "sign_in" || (name.trim().length > 0 && password.trim().length >= 8));
+    (mode === "sign_in" || (name.trim().length > 0 && !nameHasHtml && password.trim().length >= 8));
 
   if (isSessionLoading) {
     return (
@@ -70,6 +65,10 @@ export function AuthPage() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       </div>
     );
+  }
+
+  if (session) {
+    return <Navigate to={nextPath} replace />;
   }
 
   return (
@@ -117,6 +116,9 @@ export function AuthPage() {
                   autoComplete="name"
                   autoFocus
                 />
+                {nameHasHtml && (
+                  <p className="text-xs text-destructive mt-1">Name must not contain HTML characters (&lt; &gt;)</p>
+                )}
               </div>
             )}
             <div>

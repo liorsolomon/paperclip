@@ -189,7 +189,10 @@ export const authSessionSchema = z.object({
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
 export const updateCurrentUserProfileSchema = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(120).refine(
+    (v) => !/[<>]/.test(v),
+    { message: "Name must not contain HTML characters" },
+  ),
   image: z
     .union([profileImageSchema, z.literal(""), z.null()])
     .optional()
